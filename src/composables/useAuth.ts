@@ -23,9 +23,7 @@ import {
 } from 'firebase/firestore';
 import {
   auth,
-  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
-  getConfiguredAdminUids,
   googleProvider,
 } from '@/firebase/config';
 import { handleFirestoreError, OperationType } from '@/firebase/errors';
@@ -45,14 +43,24 @@ const showAuthModal = ref(false);
 let initialized = false;
 
 async function checkAdminRegistry(currentUser: User | null) {
-  if (!currentUser) {
+  if (!currentUser || !currentUser.emailVerified) {
     hasAdminDoc.value = false;
     return;
   }
 
   try {
     const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
-    hasAdminDoc.value = adminSnap.exists();
+    if (adminSnap.exists()) {
+      hasAdminDoc.value = true;
+      return;
+    }
+  } catch {
+    // Continue to server-rule verification check
+  }
+
+  try {
+    await getDoc(doc(db, 'admin_check', currentUser.uid));
+    hasAdminDoc.value = true;
   } catch {
     hasAdminDoc.value = false;
   }
@@ -138,25 +146,13 @@ export function useAuth() {
     return Boolean(user.value && user.value.emailVerified);
   });
 
-  const isBootstrappedAdmin = computed(() => {
-    void authVersion.value;
-    const current = user.value;
-    if (!current) return false;
-    return (
-      current.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
-      current.emailVerified
-    );
-  });
-
   const isFirestoreAdmin = computed(() => {
-    return isBootstrappedAdmin.value || hasAdminDoc.value;
+    void authVersion.value;
+    return Boolean(user.value && user.value.emailVerified && hasAdminDoc.value);
   });
 
   const isAdmin = computed(() => {
-    const current = user.value;
-    if (!current) return false;
-    if (isFirestoreAdmin.value) return true;
-    return getConfiguredAdminUids().includes(current.uid);
+    return isFirestoreAdmin.value;
   });
 
   async function refreshAdminStatus() {
@@ -365,7 +361,6 @@ export function useAuth() {
     canParticipate,
     isAdmin,
     isFirestoreAdmin,
-    isBootstrappedAdmin,
     authError,
     authErrorCode,
     authErrorSource,

@@ -8,8 +8,6 @@ import { extractUserErrorMessage } from '@/firebase/errors';
 import { formatFilterSummary } from '@/utils/categoryFilters';
 import type { Category } from '@/types/music';
 
-const BOOTSTRAPPED_ADMIN_UID = '9wnDcJUSxEVLAQfw8AQOJbRCpax2';
-
 const { user, authReady, canParticipate, isEmailVerified, openAuthModal } = useAuth();
 
 const categories = ref<Category[]>([]);
@@ -34,11 +32,7 @@ const filteredCategories = computed(() => {
 });
 
 function getCreatorLabel(cat: Category): string {
-  if (
-    !cat.createdByName ||
-    cat.createdByName.trim().toLowerCase() === 'admin' ||
-    cat.createdByUid === BOOTSTRAPPED_ADMIN_UID
-  ) {
+  if (!cat.createdByName || cat.createdByName.trim().toLowerCase() === 'admin') {
     return 'Admin';
   }
   return cat.createdByName.trim();
@@ -49,7 +43,6 @@ async function loadHome() {
   error.value = null;
   try {
     const list = await fetchCategories(false);
-    console.info('[JustVote] Active categories loaded:', list.length);
     categories.value = list;
     if (canParticipate.value && user.value && list.length > 0) {
       votedMap.value = await fetchUserVotedTrackIds(
@@ -61,7 +54,6 @@ async function loadHome() {
     }
   } catch (err) {
     const parsed = extractUserErrorMessage(err, 'Unable to load voting categories.');
-    console.warn('[JustVote] Categories load caught error:', parsed, err);
     if (parsed.isPermissionError) {
       categories.value = [];
       error.value = null;

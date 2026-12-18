@@ -44,16 +44,6 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'raphaelcandello@gmail.com';
-
-export function getConfiguredAdminUids(): string[] {
-  const raw = import.meta.env.VITE_ADMIN_UID || '';
-  return raw
-    .split(',')
-    .map((item: string) => item.trim())
-    .filter(Boolean);
-}
-
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
@@ -65,11 +55,5 @@ async function testConnection() {
 }
 
 if (typeof window !== 'undefined') {
-  console.info('[JustVote] Firebase target:', {
-    projectId: firebaseConfig.projectId,
-    authDomain: firebaseConfig.authDomain,
-    databaseId,
-    source: hasEnvConfig ? 'env' : 'firebase-applet-config.json',
-  });
   void testConnection();
 }

@@ -36,12 +36,10 @@ const {
   isEmailVerified,
   isAdmin,
   isFirestoreAdmin,
-  isBootstrappedAdmin,
   openAuthModal,
   listRegisteredAdmins,
   grantAdminByUid,
   revokeAdminByUid,
-  refreshAdminStatus,
 } = useAuth();
 
 const route = useRoute();
@@ -198,7 +196,7 @@ async function loadAllCategories() {
 }
 
 async function loadAdminRegistry() {
-  if (!isBootstrappedAdmin.value) {
+  if (!isFirestoreAdmin.value) {
     registeredAdminUids.value = [];
     return;
   }
@@ -241,8 +239,8 @@ async function handleRevokeAdmin(uid: string) {
 }
 
 watch(
-  [() => user.value?.uid, isAdmin, isFirestoreAdmin, isBootstrappedAdmin, isCreatePage],
-  ([uid, allowedAdmin, , , createOnly]) => {
+  [() => user.value?.uid, isAdmin, isFirestoreAdmin, isCreatePage],
+  ([uid, allowedAdmin, , createOnly]) => {
     if (uid) {
       void loadAllCategories();
     } else {
@@ -683,22 +681,6 @@ async function handleDeleteCategory(cat: Category) {
           <span>{{ seeding ? 'Seeding crates...' : 'Seed 3 Sample Categories' }}</span>
         </button>
       </header>
-
-      <div v-if="!isCreatePage && !isFirestoreAdmin" class="warning-banner" role="alert">
-        <div class="warning-banner__body">
-          <strong>Firestore Admin Authorization Required</strong>
-          <p>
-            You are signed in as <code>{{ user?.email || user?.uid }}</code>
-            (verified: {{ user?.emailVerified ? 'yes' : 'no' }}), which matches
-            <code>VITE_ADMIN_UID</code> locally but is not yet authorized in Firestore Security Rules.
-            Sign in with your verified Google admin account, or ask the primary admin to add UID
-            <code>{{ user?.uid }}</code> to the <code>admins</code> collection.
-          </p>
-        </div>
-        <button type="button" class="secondary-btn secondary-btn--compact" @click="refreshAdminStatus">
-          Recheck Access
-        </button>
-      </div>
 
       <div class="admin-grid" :class="{ 'admin-grid--single': isCreatePage }">
         <section class="panel" aria-label="Create category">
@@ -1201,7 +1183,7 @@ async function handleDeleteCategory(cat: Category) {
             </ul>
           </section>
 
-          <section v-if="isBootstrappedAdmin" class="panel" aria-label="Admin access registry">
+          <section v-if="isFirestoreAdmin" class="panel" aria-label="Admin access registry">
             <h2 class="panel__title">Admin Access Registry</h2>
             <p class="panel__subtitle">
               Grant Firestore write access to another Firebase Auth UID (for example, an Email/Password account).

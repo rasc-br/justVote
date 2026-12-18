@@ -136,6 +136,12 @@ service cloud.firestore {
       allow delete: if isBootstrappedAdmin() && isValidId(uid);
     }
 
+    // Server-side Admin Verification Endpoint (no docs stored; rule evaluation only)
+    match /admin_check/{uid} {
+      allow get: if isAdmin() && isValidId(uid) && uid == request.auth.uid;
+      allow list, write: if false;
+    }
+
     // Voting Categories
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId) && (isAdmin() || (resource != null && resource.data.isActive == true));
