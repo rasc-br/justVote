@@ -49,6 +49,7 @@ async function loadHome() {
   error.value = null;
   try {
     const list = await fetchCategories(false);
+    console.info('[JustVote] Active categories loaded:', list.length);
     categories.value = list;
     if (canParticipate.value && user.value && list.length > 0) {
       votedMap.value = await fetchUserVotedTrackIds(
@@ -60,6 +61,7 @@ async function loadHome() {
     }
   } catch (err) {
     const parsed = extractUserErrorMessage(err, 'Unable to load voting categories.');
+    console.warn('[JustVote] Categories load caught error:', parsed, err);
     if (parsed.isPermissionError) {
       categories.value = [];
       error.value = null;

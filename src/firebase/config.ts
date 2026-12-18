@@ -65,5 +65,11 @@ async function testConnection() {
 }
 
 if (typeof window !== 'undefined') {
+  console.info('[JustVote] Firebase target:', {
+    projectId: firebaseConfig.projectId,
+    authDomain: firebaseConfig.authDomain,
+    databaseId,
+    source: hasEnvConfig ? 'env' : 'firebase-applet-config.json',
+  });
   void testConnection();
 }
