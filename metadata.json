@@ -1,0 +1,6 @@
+{
+  "name": "CrateVote",
+  "description": "Retro music crate voting PWA — vote on the greatest songs across decades and categories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

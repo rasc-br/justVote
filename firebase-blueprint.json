@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "Category": {
+      "title": "Category",
+      "description": "A music voting category or decade/theme bracket managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Category headline (e.g. 1980, Best Song of All Time)",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional short subtitle describing the voting bracket",
+          "maxLength": 280
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the category is published and open for voting"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the category was created"
+        },
+        "totalVotes": {
+          "type": "number",
+          "description": "Aggregate number of votes cast in this category"
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID of the user or admin who created this category",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "description": "Display username of the creator (Admin for administrators)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "filters": {
+          "$ref": "#/entities/CategoryFilters",
+          "description": "Optional song eligibility restrictions enforced via iTunes Search metadata"
+        }
+      },
+      "required": ["title", "isActive", "createdAt", "totalVotes"]
+    },
+    "CategoryFilters": {
+      "title": "CategoryFilters",
+      "description": "Song metadata constraints restricting which iTunes tracks can be added to a category.",
+      "type": "object",
+      "properties": {
+        "releaseYearFrom": {
+          "type": "number",
+          "description": "Earliest allowed release year (1900-2100)"
+        },
+        "releaseYearTo": {
+          "type": "number",
+          "description": "Latest allowed release year (1900-2100)"
+        },
+        "genre": {
+          "type": "string",
+          "description": "Legacy single primary genre match (case-insensitive)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "genres": {
+          "type": "array",
+          "description": "List of allowed primary genres (matches any, case-insensitive, max 10)"
+        },
+        "artistName": {
+          "type": "string",
+          "description": "Required artist name match (case-insensitive)",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "albumName": {
+          "type": "string",
+          "description": "Required album or collection name match (case-insensitive)",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "explicitPolicy": {
+          "type": "string",
+          "description": "Explicit content restriction",
+          "enum": ["any", "clean", "explicit"]
+        },
+        "minDurationSec": {
+          "type": "number",
+          "description": "Minimum track duration in seconds (1-3600)"
+        },
+        "maxDurationSec": {
+          "type": "number",
+          "description": "Maximum track duration in seconds (1-3600)"
+        }
+      }
+    },
+    "Track": {
+      "title": "Track",
+      "description": "A song entry inside a category, sourced from the iTunes Search API.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "description": "iTunes track ID string matching the document ID",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackName": {
+          "type": "string",
+          "description": "Title of the song",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "artistName": {
+          "type": "string",
+          "description": "Recording artist or band name",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "collectionName": {
+          "type": "string",
+          "description": "Album or collection name",
+          "maxLength": 200
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "High-resolution album cover URL",
+          "maxLength": 500
+        },
+        "previewUrl": {
+          "type": "string",
+          "description": "Optional 30-second iTunes audio preview URL",
+          "maxLength": 500
+        },
+        "votes": {
+          "type": "number",
+          "description": "Total votes received by this track in this category"
+        },
+        "isInitialTop10": {
+          "type": "boolean",
+          "description": "Whether the track was seeded by an admin in the initial Top 10"
+        }
+      },
+      "required": ["trackId", "trackName", "artistName", "collectionName", "artworkUrl", "votes", "isInitialTop10"]
+    },
+    "Vote": {
+      "title": "Vote",
+      "description": "A single user's vote in a category, keyed by their auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID of the authenticated voter, matching the document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "trackId": {
+          "type": "string",
+          "description": "ID of the voted track in the same category",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the vote was cast"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user last changed their vote"
+        }
+      },
+      "required": ["uid", "trackId", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry of administrator UIDs allowed to create categories and manage initial Top 10 tracks.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable voting categories; any authenticated user may create a category and its initial Top 10 tracks, only admins may edit/pause/delete categories, and voters increment totalVotes atomically during a vote transaction."
+    },
+    "/categories/{categoryId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Songs competing inside a category; publicly readable, seeded by category creators or admins, or added/incremented atomically by authenticated voters."
+    },
+    "/categories/{categoryId}/votes/{uid}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "One vote document per user UID per category, readable only by the voter and created atomically alongside track and category vote increments."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin allowlist documents keyed by Firebase Auth UID."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+// Retro Record Crate / Arcade Palette (60-30-10 discipline)
+$bg-canvas: #0e0f13;
+$bg-surface: #161820;
+$bg-elevated: #1e212c;
+$bg-input: #11131a;
+
+$border-subtle: #272b3a;
+$border-strong: #3a4056;
+$shadow-retro: #050507;
+
+$text-primary: #f4f2ec;
+$text-secondary: #a8adbf;
+$text-muted: #767c92;
+
+$accent-amber: #f2b705;
+$accent-amber-hover: #ffd038;
+$accent-amber-ink: #0e0f13;
+$accent-coral: #ff6b35;
+$accent-teal: #2ec4b6;
+$accent-red: #f25f5c;
+
+// Typography
+$font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+$font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+$font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+// Radii & Spacing
+$radius-sm: 6px;
+$radius-md: 10px;
+$radius-lg: 14px;
+
+$container-max: 1240px;
+
+// Breakpoints
+$bp-sm: 640px;
+$bp-md: 768px;
+$bp-lg: 1024px;
+$bp-xl: 1280px;

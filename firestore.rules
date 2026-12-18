@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.uid == '9wnDcJUSxEVLAQfw8AQOJbRCpax2' ||
+        request.auth.token.email == 'raphaelcandello@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Entity Validation Blueprints
+    function isValidCategoryFilters(f) {
+      return f is map &&
+        f.keys().size() >= 1 &&
+        f.keys().size() <= 9 &&
+        f.keys().hasOnly([
+          'releaseYearFrom',
+          'releaseYearTo',
+          'genre',
+          'genres',
+          'artistName',
+          'albumName',
+          'explicitPolicy',
+          'minDurationSec',
+          'maxDurationSec'
+        ]) &&
+        (!('releaseYearFrom' in f) || (f.releaseYearFrom is int && f.releaseYearFrom >= 1900 && f.releaseYearFrom <= 2100)) &&
+        (!('releaseYearTo' in f) || (f.releaseYearTo is int && f.releaseYearTo >= 1900 && f.releaseYearTo <= 2100)) &&
+        (!('releaseYearFrom' in f) || !('releaseYearTo' in f) || f.releaseYearFrom <= f.releaseYearTo) &&
+        (!('genre' in f) || (f.genre is string && f.genre.size() >= 1 && f.genre.size() <= 60)) &&
+        (!('genres' in f) || (
+          f.genres is list &&
+          f.genres.size() >= 1 &&
+          f.genres.size() <= 10 &&
+          f.genres[0] is string &&
+          f.genres[0].size() >= 1 &&
+          f.genres[0].size() <= 60
+        )) &&
+        (!('artistName' in f) || (f.artistName is string && f.artistName.size() >= 1 && f.artistName.size() <= 120)) &&
+        (!('albumName' in f) || (f.albumName is string && f.albumName.size() >= 1 && f.albumName.size() <= 120)) &&
+        (!('explicitPolicy' in f) || (f.explicitPolicy is string && f.explicitPolicy in ['any', 'clean', 'explicit'])) &&
+        (!('minDurationSec' in f) || (f.minDurationSec is int && f.minDurationSec >= 1 && f.minDurationSec <= 3600)) &&
+        (!('maxDurationSec' in f) || (f.maxDurationSec is int && f.maxDurationSec >= 1 && f.maxDurationSec <= 3600)) &&
+        (!('minDurationSec' in f) || !('maxDurationSec' in f) || f.minDurationSec <= f.maxDurationSec);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['title', 'isActive', 'createdAt', 'totalVotes']) &&
+        data.keys().hasOnly(['title', 'description', 'isActive', 'createdAt', 'totalVotes', 'createdByUid', 'createdByName', 'filters']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 280)) &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.totalVotes is int && data.totalVotes >= 0 &&
+        (!('createdByUid' in data) || isValidId(data.createdByUid)) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 60)) &&
+        (!('filters' in data) || isValidCategoryFilters(data.filters));
+    }
+
+    function isValidTrack(data, trackId) {
+      return data.keys().hasAll(['trackId', 'trackName', 'artistName', 'collectionName', 'artworkUrl', 'votes', 'isInitialTop10']) &&
+        data.keys().hasOnly(['trackId', 'trackName', 'artistName', 'collectionName', 'artworkUrl', 'previewUrl', 'votes', 'isInitialTop10']) &&
+        data.trackId is string && data.trackId == trackId && isValidId(data.trackId) && data.trackId.size() <= 64 &&
+        data.trackName is string && data.trackName.size() >= 1 && data.trackName.size() <= 200 &&
+        data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 200 &&
+        data.collectionName is string && data.collectionName.size() <= 200 &&
+        data.artworkUrl is string && data.artworkUrl.size() <= 500 &&
+        (!('previewUrl' in data) || (data.previewUrl is string && data.previewUrl.size() <= 500)) &&
+        data.votes is int && data.votes >= 0 &&
+        data.isInitialTop10 is bool;
+    }
+
+    function isValidVote(data, uid) {
+      return data.keys().hasAll(['uid', 'trackId', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'trackId', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.trackId is string && isValidId(data.trackId) && data.trackId.size() <= 64 &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt']) &&
+        data.uid is string && data.uid == uid && isValidId(data.uid) &&
+        data.createdAt is timestamp;
+    }
+
+    // Admin Allowlist
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (uid == request.auth.uid || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow list: if isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow create: if isBootstrappedAdmin() && isValidId(uid) && isValidAdminUser(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // Voting Categories
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (isAdmin() || (resource != null && resource.data.isActive == true));
+      allow list: if resource.data.isActive == true;
+      allow list: if isBootstrappedAdmin();
+      allow list: if isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().totalVotes == 0 &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || incoming().isActive == true) &&
+        (
+          (
+            isAdmin() &&
+            (!('createdByUid' in incoming()) || incoming().createdByUid == request.auth.uid)
+          ) ||
+          (
+            'createdByUid' in incoming() &&
+            incoming().createdByUid == request.auth.uid &&
+            (!('createdByName' in incoming()) || incoming().createdByName != 'Admin')
+          )
+        );
+
+      allow update: if isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            isVerifiedEmail() &&
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalVotes']) &&
+            incoming().totalVotes == existing().totalVotes + 1 &&
+            !exists(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+
+      // Tracks Subcollection
+      match /tracks/{trackId} {
+        allow get: if isValidId(categoryId) && isValidId(trackId) &&
+          exists(/databases/$(database)/documents/categories/$(categoryId)) && (
+            get(/databases/$(database)/documents/categories/$(categoryId)).data.isActive == true || isAdmin()
+          );
+        allow list: if isValidId(categoryId) &&
+          exists(/databases/$(database)/documents/categories/$(categoryId)) && (
+            get(/databases/$(database)/documents/categories/$(categoryId)).data.isActive == true || isAdmin()
+          );
+
+        allow create: if isValidId(categoryId) &&
+          isValidId(trackId) &&
+          isValidTrack(incoming(), trackId) && (
+            (
+              isVerifiedEmail() &&
+              incoming().votes == 0 &&
+              incoming().isInitialTop10 == true &&
+              (
+                (
+                  isAdmin() &&
+                  (
+                    exists(/databases/$(database)/documents/categories/$(categoryId)) ||
+                    existsAfter(/databases/$(database)/documents/categories/$(categoryId))
+                  )
+                ) ||
+                (
+                  exists(/databases/$(database)/documents/categories/$(categoryId)) &&
+                  'createdByUid' in get(/databases/$(database)/documents/categories/$(categoryId)).data &&
+                  get(/databases/$(database)/documents/categories/$(categoryId)).data.createdByUid == request.auth.uid
+                )
+              )
+            ) ||
+            (
+              isVerifiedEmail() &&
+              incoming().votes == 1 &&
+              incoming().isInitialTop10 == false &&
+              exists(/databases/$(database)/documents/categories/$(categoryId)) &&
+              get(/databases/$(database)/documents/categories/$(categoryId)).data.isActive == true &&
+              existsAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) &&
+              getAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)).data.trackId == trackId &&
+              (
+                !exists(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) ||
+                get(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)).data.trackId != trackId
+              )
+            )
+          );
+
+        allow update: if isValidId(categoryId) &&
+          isValidId(trackId) &&
+          isValidTrack(incoming(), trackId) &&
+          incoming().trackId == existing().trackId && (
+            isAdmin() ||
+            (
+              isVerifiedEmail() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['votes']) &&
+              get(/databases/$(database)/documents/categories/$(categoryId)).data.isActive == true &&
+              (
+                (
+                  incoming().votes == existing().votes + 1 &&
+                  (
+                    !exists(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) ||
+                    get(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)).data.trackId != trackId
+                  ) &&
+                  existsAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) &&
+                  getAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)).data.trackId == trackId
+                ) ||
+                (
+                  existing().votes > 0 &&
+                  incoming().votes == existing().votes - 1 &&
+                  exists(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) &&
+                  get(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)).data.trackId == trackId &&
+                  existsAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)) &&
+                  getAfter(/databases/$(database)/documents/categories/$(categoryId)/votes/$(request.auth.uid)).data.trackId != trackId
+                )
+              )
+            )
+          );
+
+        allow delete: if isAdmin() && isValidId(categoryId) && isValidId(trackId);
+      }
+
+      // Votes Subcollection (1 document per UID per category)
+      match /votes/{uid} {
+        allow get: if isVerifiedEmail() && isValidId(categoryId) && isValidId(uid) && uid == request.auth.uid;
+        allow list: if isBootstrappedAdmin() && isValidId(categoryId);
+        allow list: if isSignedIn() && isValidId(categoryId) && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        allow list: if isVerifiedEmail() && isValidId(categoryId) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(categoryId) &&
+          isValidId(uid) &&
+          uid == request.auth.uid &&
+          isValidVote(incoming(), uid) &&
+          incoming().createdAt == request.time &&
+          !exists(/databases/$(database)/documents/categories/$(categoryId)/votes/$(uid)) &&
+          exists(/databases/$(database)/documents/categories/$(categoryId)) &&
+          get(/databases/$(database)/documents/categories/$(categoryId)).data.isActive == true &&
+          getAfter(/databases/$(database)/documents/categories/$(categoryId)).data.totalVotes ==
+            get(/databases/$(database)/documents/categories/$(categoryId)).data.totalVotes + 1 &&
+          existsAfter(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(incoming().trackId)) &&
+          getAfter(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(incoming().trackId)).data.votes >= 1;
+
+        allow update: if isVerifiedEmail() &&
+          isValidId(categoryId) &&
+          isValidId(uid) &&
+          uid == request.auth.uid &&
+          isValidVote(incoming(), uid) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['trackId', 'updatedAt']) &&
+          incoming().trackId != existing().trackId &&
+          exists(/databases/$(database)/documents/categories/$(categoryId)) &&
+          get(/databases/$(database)/documents/categories/$(categoryId)).data.isActive == true &&
+          (
+            !exists(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(existing().trackId)) ||
+            getAfter(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(existing().trackId)).data.votes ==
+              get(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(existing().trackId)).data.votes - 1
+          ) &&
+          existsAfter(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(incoming().trackId)) &&
+          getAfter(/databases/$(database)/documents/categories/$(categoryId)/tracks/$(incoming().trackId)).data.votes >= 1;
+
+        allow delete: if isAdmin() && isValidId(categoryId) && isValidId(uid);
+      }
+    }
+  }
+}

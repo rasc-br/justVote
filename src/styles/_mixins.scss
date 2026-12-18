@@ -1,0 +1,39 @@
+@use './tokens' as *;
+
+@mixin retro-card($hoverable: true) {
+  background-color: $bg-surface;
+  border: 2px solid $border-strong;
+  border-radius: $radius-md;
+  box-shadow: 4px 4px 0 $shadow-retro;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease;
+
+  @if $hoverable {
+    &:hover {
+      border-color: $accent-amber;
+      transform: translate(-1px, -1px);
+    }
+  }
+}
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid $accent-amber;
+    outline-offset: 2px;
+  }
+}
+
+@mixin touch-target($min-size: 44px) {
+  min-height: $min-size;
+  min-width: $min-size;
+}
+
+@mixin tabular-nums {
+  font-family: $font-mono;
+  font-variant-numeric: tabular-nums;
+}
+
+@mixin truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,103 @@
+/**
+ * Firestore Security Rules Verification Suite (Dirty Dozen Adversarial Payloads)
+ * Intended for Firebase Emulator Suite (@firebase/rules-unit-testing).
+ */
+
+export const dirtyDozenCases = [
+  {
+    name: '1. Unauthenticated vote creation must be denied',
+    auth: null,
+    operation: 'create',
+    path: 'categories/1980/votes/anon',
+    payload: { uid: 'anon', trackId: '1001', createdAt: 'SERVER_TIMESTAMP' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. UID spoofing on vote document must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/1980/votes/userB',
+    payload: { uid: 'userB', trackId: '1001', createdAt: 'SERVER_TIMESTAMP' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Duplicate vote or vote update must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'update',
+    path: 'categories/1980/votes/userA',
+    payload: { uid: 'userA', trackId: '1002', createdAt: 'SERVER_TIMESTAMP' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Unpaired vote creation without category totalVotes increment must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/1980/votes/userA',
+    payload: { uid: 'userA', trackId: '1001', createdAt: 'SERVER_TIMESTAMP' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Vote count inflation (+999) on track must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'update',
+    path: 'categories/1980/tracks/1001',
+    payload: { votes: 1000 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Track metadata tampering by voter must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'update',
+    path: 'categories/1980/tracks/1001',
+    payload: { trackName: 'Tampered Title', votes: 2 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Shadow field injection (isAdmin: true) must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/1980/votes/userA',
+    payload: { uid: 'userA', trackId: '1001', createdAt: 'SERVER_TIMESTAMP', isAdmin: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Client-forged timestamp on vote must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/1980/votes/userA',
+    payload: { uid: 'userA', trackId: '1001', createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Non-admin category creation must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/hacked',
+    payload: { title: 'Hacked', isActive: true, totalVotes: 0, createdAt: 'SERVER_TIMESTAMP' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Voting in inactive category must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/draft-cat/votes/userA',
+    payload: { uid: 'userA', trackId: '1001', createdAt: 'SERVER_TIMESTAMP' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Invalid/poisoned path ID must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'create',
+    path: 'categories/1980/tracks/bad id with spaces',
+    payload: { trackId: 'bad id with spaces', trackName: 'Test', artistName: 'Test', collectionName: 'Test', artworkUrl: '', votes: 1, isInitialTop10: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Reading another user vote document must be denied',
+    auth: { uid: 'userA', email_verified: true },
+    operation: 'get',
+    path: 'categories/1980/votes/userB',
+    payload: null,
+    expected: 'PERMISSION_DENIED',
+  },
+];
